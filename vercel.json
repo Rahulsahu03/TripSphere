@@ -5,7 +5,6 @@
       "root": "apps/api",
       "framework": "express",
       "entrypoint": "src/server.ts",
-      "buildCommand": "npx prisma generate --schema=../../prisma/schema.prisma && npm --prefix ../.. run build:shared && npm run build",
       "bindings": [
         {
           "type": "service",
