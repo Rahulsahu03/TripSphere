@@ -1,0 +1,96 @@
+name: TripSphere CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  node-quality-and-tests:
+    name: Node.js Lint, Typecheck, Unit & Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tripsphere
+          POSTGRES_PASSWORD: tripsphere_ci_pass
+          POSTGRES_DB: tripsphere_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://tripsphere:tripsphere_ci_pass@localhost:5432/tripsphere_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci_access_secret_at_least_32_characters_long
+      JWT_REFRESH_SECRET: ci_refresh_secret_at_least_32_characters_long
+      PAYMENT_WEBHOOK_SECRET: ci_webhook_secret_placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma db push --skip-generate
+      - run: npx tsx prisma/seed/index.ts
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - run: npm run test:concurrency
+      - run: npm run build
+
+  python-service-tests:
+    name: Python FastAPI Pricing & Search Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/pricing-search
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: pytest -v
+
+  docker-build:
+    name: Build Docker Images
+    needs: [node-quality-and-tests, python-service-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+
+  deploy-staging:
+    name: Deploy to Staging (Placeholder)
+    needs: [docker-build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - run: echo "Configure cloud registry push & staging deploy webhook in GitHub Environment secrets."
+
+  deploy-production:
+    name: Production Release Approval
+    needs: [deploy-staging]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "Approved production release ready — configure target cloud VM / managed platform."

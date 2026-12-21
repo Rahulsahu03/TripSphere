@@ -1,0 +1,116 @@
+openapi: 3.1.0
+info:
+  title: TripSphere REST API
+  version: 1.0.0
+  description: |
+    Travel Search, Hotel Inventory & Reservation Platform API.
+    All monetary values in API mutation payloads and database records use integer minor units (cents).
+    Date ranges follow check-in inclusive, check-out exclusive `[checkIn, checkOut)` semantics.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Development API
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new Traveler or Property Manager account
+      responses:
+        '201': { description: Account created and tokens issued }
+        '409': { description: Email already exists }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password (sets HTTP-only cookies)
+      responses:
+        '200': { description: Login successful }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue new access token
+      responses:
+        '200': { description: Token rotated }
+        '401': { description: Revoked or invalid refresh token }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh token and clear auth cookies
+      responses:
+        '200': { description: Logged out }
+  /auth/profile:
+    get:
+      tags: [Auth]
+      summary: Retrieve authenticated user profile
+      responses:
+        '200': { description: User profile }
+        '401': { description: Unauthorized }
+  /properties/search:
+    get:
+      tags: [Properties]
+      summary: Search hotels with date availability, filters, sorting, and pagination
+      parameters:
+        - { name: destination, in: query, schema: { type: string } }
+        - { name: checkIn, in: query, schema: { type: string, format: date } }
+        - { name: checkOut, in: query, schema: { type: string, format: date } }
+        - { name: guests, in: query, schema: { type: integer, default: 2 } }
+        - { name: rooms, in: query, schema: { type: integer, default: 1 } }
+        - { name: sortBy, in: query, schema: { type: string, enum: [recommended, price_asc, price_desc, rating_desc, stars_desc] } }
+      responses:
+        '200': { description: Paginated property search results }
+        '400': { description: Validation error }
+  /properties/{idOrSlug}:
+    get:
+      tags: [Properties]
+      summary: Get property details, room types, rate plans, and live availability
+      responses:
+        '200': { description: Property detail object }
+        '404': { description: Not found }
+  /rooms/inventory:
+    put:
+      tags: [Rooms]
+      summary: Update date-based room inventory (Property Manager / Admin)
+      responses:
+        '200': { description: Inventory updated }
+        '409': { description: Cannot reduce below reserved + held rooms }
+  /bookings/hold:
+    post:
+      tags: [Bookings]
+      summary: Create atomic temporary inventory hold with PostgreSQL FOR UPDATE locking
+      responses:
+        '201': { description: Inventory hold created }
+        '409': { description: Insufficient inventory or stop-sell }
+  /bookings/confirm:
+    post:
+      tags: [Bookings]
+      summary: Charge sandbox payment, verify capture, and confirm reservation idempotently
+      responses:
+        '201': { description: Reservation confirmed }
+        '402': { description: Payment failed — hold released }
+        '409': { description: Hold expired or inactive }
+  /bookings/{id}/cancel:
+    post:
+      tags: [Bookings]
+      summary: Cancel reservation, release inventory, and calculate policy refund
+      responses:
+        '200': { description: Reservation cancelled }
+        '403': { description: Forbidden }
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: HMAC-verified idempotent sandbox payment webhook receiver
+      responses:
+        '200': { description: Webhook acknowledged }
+        '401': { description: Invalid HMAC signature }
+  /admin/analytics:
+    get:
+      tags: [Admin]
+      summary: Platform KPIs and revenue overview (Admin only)
+      responses:
+        '200': { description: Analytics payload }
+        '403': { description: Forbidden }
+  /admin/holds/release-expired:
+    post:
+      tags: [Admin]
+      summary: Manually trigger expired inventory hold sweep
+      responses:
+        '200': { description: Expired holds released }

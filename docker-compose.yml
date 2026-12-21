@@ -1,0 +1,110 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tripsphere-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tripsphere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tripsphere_local_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-tripsphere}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tripsphere} -d ${POSTGRES_DB:-tripsphere}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    container_name: tripsphere-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "6379:6379"
+
+  python-service:
+    build:
+      context: ./services/pricing-search
+      dockerfile: Dockerfile
+    container_name: tripsphere-python
+    restart: unless-stopped
+    environment:
+      PYTHON_SERVICE_API_KEY: ${PYTHON_SERVICE_API_KEY:-change_me_internal_service_key_local_only}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: tripsphere-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      python-service:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tripsphere}:${POSTGRES_PASSWORD:-tripsphere_local_pass}@postgres:5432/${POSTGRES_DB:-tripsphere}?schema=public
+      REDIS_URL: redis://redis:6379
+      PYTHON_SERVICE_URL: http://python-service:8000
+      PYTHON_SERVICE_API_KEY: ${PYTHON_SERVICE_API_KEY:-change_me_internal_service_key_local_only}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change_me_access_secret_min_32_characters_long_local_only}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change_me_refresh_secret_min_32_characters_long_local_only}
+      CORS_ORIGINS: http://localhost:3000
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-change_me_webhook_hmac_secret_local_only}
+    ports:
+      - "4000:4000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    container_name: tripsphere-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tripsphere}:${POSTGRES_PASSWORD:-tripsphere_local_pass}@postgres:5432/${POSTGRES_DB:-tripsphere}?schema=public
+      REDIS_URL: redis://redis:6379
+      HOLD_CLEANUP_INTERVAL_MS: 30000
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+    container_name: tripsphere-web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  redisdata:

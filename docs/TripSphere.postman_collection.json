@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "TripSphere API v1 Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Complete Postman collection for TripSphere Travel Search, Hotel Inventory & Reservation Platform."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": { "method": "GET", "url": "http://localhost:4000/health" }
+    },
+    {
+      "name": "Login (Traveler Demo)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"traveler@tripsphere.demo\",\"password\":\"TripSphere@2026\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Search Hotels (Paris)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/properties/search?destination=Paris&checkIn=2026-12-28&checkOut=2026-12-31&guests=2&rooms=1"
+      }
+    },
+    {
+      "name": "List My Bookings",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/bookings"
+      }
+    },
+    {
+      "name": "Admin Analytics",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/admin/analytics"
+      }
+    }
+  ]
+}
