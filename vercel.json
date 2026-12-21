@@ -18,10 +18,6 @@
       "root": "apps/web",
       "framework": "nextjs"
     },
-    "worker": {
-      "root": "apps/worker",
-      "runtime": "container"
-    },
     "pricing-search": {
       "root": "services/pricing-search",
       "framework": "fastapi",
