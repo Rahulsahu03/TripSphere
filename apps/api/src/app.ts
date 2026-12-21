@@ -31,10 +31,18 @@ export function createApp() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.push(`https://${process.env.VERCEL_URL}`);
+  }
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin) || env.NODE_ENV === 'development') {
+        if (
+          !origin ||
+          allowedOrigins.includes(origin) ||
+          env.NODE_ENV === 'development' ||
+          origin.endsWith('.vercel.app')
+        ) {
           return callback(null, true);
         }
         return callback(new AppError(403, 'CORS_DENIED', 'Origin not allowed by CORS policy.'));
@@ -60,8 +68,9 @@ export function createApp() {
     })
   );
 
-  // Health, readiness & Prometheus metrics
+  // Health, readiness & Prometheus metrics (available at both / and /api/* for Vercel /api rewrite)
   app.use('/', healthRouter);
+  app.use('/api', healthRouter);
 
   // Interactive OpenAPI / Swagger UI
   const openApiPath = path.resolve(__dirname, '../../../docs/openapi.yaml');

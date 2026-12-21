@@ -115,12 +115,19 @@ function calculateLocalFallback(req: PricingRequest): PricingResponse {
   };
 }
 
+function resolvePricingBaseUrl(): string {
+  // Read process.env at runtime so Vercel service bindings inject the internal URL properly
+  const raw = process.env.PYTHON_SERVICE_URL || env.PYTHON_SERVICE_URL || 'http://localhost:8000';
+  return raw.endsWith('/') ? raw : `${raw}/`;
+}
+
 export async function calculatePrice(req: PricingRequest, requestId?: string): Promise<PricingResponse> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.PYTHON_SERVICE_TIMEOUT_MS);
 
   try {
-    const res = await fetch(`${env.PYTHON_SERVICE_URL}/api/pricing/calculate`, {
+    const targetUrl = new URL('api/pricing/calculate', resolvePricingBaseUrl());
+    const res = await fetch(targetUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -158,7 +165,9 @@ export async function fetchRankedSearch(query: Record<string, string | number | 
         params.set(k, String(v));
       }
     }
-    const res = await fetch(`${env.PYTHON_SERVICE_URL}/api/search/properties?${params.toString()}`, {
+    const targetUrl = new URL('api/search/properties', resolvePricingBaseUrl());
+    targetUrl.search = params.toString();
+    const res = await fetch(targetUrl, {
       headers: {
         'X-Internal-API-Key': env.PYTHON_SERVICE_API_KEY,
         ...(requestId ? { 'X-Request-Id': requestId } : {}),

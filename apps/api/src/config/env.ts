@@ -19,7 +19,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   COOKIE_SECURE: z.string().optional().transform((v) => v === 'true'),
-  PYTHON_SERVICE_URL: z.string().url().default('http://localhost:8000'),
+  PYTHON_SERVICE_URL: z.string().url().optional(),
   PYTHON_SERVICE_API_KEY: z.string().default('change_me_internal_service_key_local_only'),
   PYTHON_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
   HOLD_EXPIRY_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
