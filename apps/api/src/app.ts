@@ -106,3 +106,11 @@ export function createApp() {
 
 export const app = createApp();
 export default app;
+
+// Ensure CommonJS hosts (including Vercel Express runtime) receive the Express app function directly
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = app;
+  module.exports.default = app;
+  module.exports.app = app;
+  module.exports.createApp = createApp;
+}
